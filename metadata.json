@@ -1,0 +1,6 @@
+{
+  "name": "LOOPFLOW — Intelligent Loop Production System",
+  "description": "Système professionnel de production musicale modulaire basé sur des loops intelligentes, calcul de compatibilité DNA, arrangeur multi-pistes et passerelle universelle multi-DAW.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
