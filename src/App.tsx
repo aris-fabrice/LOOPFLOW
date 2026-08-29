@@ -6,9 +6,11 @@ import {
   DAWTarget, 
   SectionType, 
   MusicalKey, 
-  MusicalScale 
+  MusicalScale,
+  LoopLibrarySource
 } from './types/loop';
 import { INITIAL_LOOP_DATABASE } from './data/mockLoops';
+import { CURATED_EXTERNAL_LOOPS } from './data/externalAppLibraries';
 import { audioEngine } from './engine/audioEngine';
 import { calculateCompatibility, calculateProjectFlowScore } from './engine/compatibility';
 import { getMutations, getReplacementLoops } from './engine/recommendations';
@@ -25,7 +27,15 @@ import { BuildBeatModal } from './components/BuildBeatModal';
 import { BuildSongModal } from './components/BuildSongModal';
 import { DAWBridgeModal } from './components/DAWBridgeModal';
 import { ImportLoopModal } from './components/ImportLoopModal';
+import { AppLibraryImportModal } from './components/AppLibraryImportModal';
 import { FlowScoreModal } from './components/FlowScoreModal';
+import { FileManagerModal } from './components/FileManagerModal';
+
+// Master Multi-App Database
+const FULL_INITIAL_DATABASE: LoopObject[] = [
+  ...INITIAL_LOOP_DATABASE,
+  ...Object.values(CURATED_EXTERNAL_LOOPS).flat()
+];
 
 // Initial Project Definition (140 BPM, F# minor, Dark Trap)
 const INITIAL_TRACKS: TrackSlot[] = [
@@ -59,6 +69,7 @@ const INITIAL_FILTERS: FilterState = {
   selectedGenre: 'ALL',
   selectedSubgenre: 'ALL',
   selectedRole: 'ALL',
+  selectedSource: 'ALL',
   minBpm: 60,
   maxBpm: 160,
   exactBpmOnly: false,
@@ -71,7 +82,7 @@ const INITIAL_FILTERS: FilterState = {
 
 export default function App() {
   // Global Database & Project State
-  const [loops, setLoops] = useState<LoopObject[]>(INITIAL_LOOP_DATABASE);
+  const [loops, setLoops] = useState<LoopObject[]>(FULL_INITIAL_DATABASE);
   const [project, setProject] = useState<ProjectContext>(INITIAL_PROJECT);
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
 
@@ -90,7 +101,10 @@ export default function App() {
   const [isBuildSongOpen, setIsBuildSongOpen] = useState(false);
   const [isDAWBridgeOpen, setIsDAWBridgeOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isMultiAppImportOpen, setIsMultiAppImportOpen] = useState(false);
   const [isFlowScoreOpen, setIsFlowScoreOpen] = useState(false);
+  const [isFileManagerOpen, setIsFileManagerOpen] = useState(false);
+  const [fileManagerInitialTab, setFileManagerInitialTab] = useState<'record' | 'import' | 'manage'>('record');
 
   // Audio Engine Lifecycle
   useEffect(() => {
@@ -238,10 +252,86 @@ export default function App() {
     audioEngine.setBpm(newBpm);
   };
 
-  // Import new custom loop
+  // Import new custom loop (single)
   const handleImportNewLoop = (newLoop: LoopObject) => {
     setLoops((prev) => [newLoop, ...prev]);
     handleAddLoopToProject(newLoop);
+  };
+
+  // Import batch of loops from external app or JSON pack
+  const handleImportBatchLoops = (newLoops: LoopObject[]) => {
+    setLoops((prev) => {
+      // Avoid duplicate IDs
+      const existingIds = new Set(prev.map((l) => l.id));
+      const deduplicated = newLoops.filter((l) => !existingIds.has(l.id));
+      return [...deduplicated, ...prev];
+    });
+    if (newLoops.length > 0) {
+      handleAddLoopToProject(newLoops[0]);
+    }
+  };
+
+  // Rename an existing loop
+  const handleRenameLoop = (loopId: string, newName: string) => {
+    setLoops((prev) =>
+      prev.map((l) => (l.id === loopId ? { ...l, name: newName } : l))
+    );
+    // Also update any track slot containing this loop
+    setProject((prev) => ({
+      ...prev,
+      tracks: prev.tracks.map((trk) =>
+        trk.loop && trk.loop.id === loopId
+          ? { ...trk, loop: { ...trk.loop, name: newName } }
+          : trk
+      )
+    }));
+  };
+
+  // Update complete metadata of a loop
+  const handleUpdateLoop = (updatedLoop: LoopObject) => {
+    setLoops((prev) =>
+      prev.map((l) => (l.id === updatedLoop.id ? updatedLoop : l))
+    );
+    // Also update track slots if referenced
+    setProject((prev) => ({
+      ...prev,
+      tracks: prev.tracks.map((trk) =>
+        trk.loop && trk.loop.id === updatedLoop.id
+          ? { ...trk, loop: updatedLoop }
+          : trk
+      )
+    }));
+  };
+
+  // Delete loop from library
+  const handleDeleteLoop = (loopId: string) => {
+    setLoops((prev) => prev.filter((l) => l.id !== loopId));
+    // Clear track if currently loaded
+    setProject((prev) => ({
+      ...prev,
+      tracks: prev.tracks.map((trk) =>
+        trk.loop && trk.loop.id === loopId ? { ...trk, loop: null } : trk
+      )
+    }));
+  };
+
+  // Duplicate loop to create variation
+  const handleDuplicateLoop = (loopId: string) => {
+    const loop = loops.find((l) => l.id === loopId);
+    if (!loop) return;
+    const duplicated: LoopObject = {
+      ...loop,
+      id: `LF-DUP-${Date.now().toString().slice(-5)}`,
+      name: `${loop.name} (Copie)`,
+      variation: 'Variation Copiée'
+    };
+    setLoops((prev) => [duplicated, ...prev]);
+  };
+
+  // Open File Studio modal at specific tab
+  const handleOpenFileStudio = (tab: 'record' | 'import' | 'manage' = 'record') => {
+    setFileManagerInitialTab(tab);
+    setIsFileManagerOpen(true);
   };
 
   // Calculate project health flow score
@@ -253,11 +343,16 @@ export default function App() {
       // Search
       if (filters.search) {
         const q = filters.search.toLowerCase();
-        const matchesName = l.name.toLowerCase().includes(q);
-        const matchesFamily = l.familyName.toLowerCase().includes(q);
-        const matchesTag = l.tags.some((t) => t.toLowerCase().includes(q));
-        if (!matchesName && !matchesFamily && !matchesTag) return false;
+        const matchesName = (l.name || '').toLowerCase().includes(q);
+        const matchesFamily = (l.familyName || '').toLowerCase().includes(q);
+        const matchesTag = Array.isArray(l.tags) && l.tags.some((t) => typeof t === 'string' && t.toLowerCase().includes(q));
+        const matchesSource = (l.source || '').toLowerCase().includes(q);
+        const matchesPack = (l.sourcePack || '').toLowerCase().includes(q);
+        if (!matchesName && !matchesFamily && !matchesTag && !matchesSource && !matchesPack) return false;
       }
+
+      // App Library / Source Filter
+      if (filters.selectedSource !== 'ALL' && l.source !== filters.selectedSource) return false;
 
       // Genre & Subgenre
       if (filters.selectedGenre !== 'ALL' && l.genre !== filters.selectedGenre) return false;
@@ -271,7 +366,10 @@ export default function App() {
       if (l.bpm > filters.maxBpm || l.bpm < filters.minBpm) return false;
 
       // Mood
-      if (filters.selectedMood !== 'ALL' && !l.dna.mood.includes(filters.selectedMood)) return false;
+      if (filters.selectedMood !== 'ALL') {
+        const moods = Array.isArray(l.dna?.mood) ? l.dna.mood : [];
+        if (!moods.includes(filters.selectedMood)) return false;
+      }
 
       // Family
       if (filters.selectedFamily !== 'ALL' && l.familyId !== filters.selectedFamily) return false;
@@ -308,7 +406,9 @@ export default function App() {
         flowScore={flowScore}
         onOpenBuildBeat={() => setIsBuildBeatOpen(true)}
         onOpenBuildSong={() => setIsBuildSongOpen(true)}
-        onOpenImport={() => setIsImportOpen(true)}
+        onOpenImport={() => handleOpenFileStudio('import')}
+        onOpenMultiAppImport={() => setIsMultiAppImportOpen(true)}
+        onOpenFileStudio={handleOpenFileStudio}
         onOpenDAWBridge={() => setIsDAWBridgeOpen(true)}
         onOpenFlowScore={() => setIsFlowScoreOpen(true)}
       />
@@ -323,6 +423,8 @@ export default function App() {
           availableFamilies={availableFamilies}
           totalLoopsCount={loops.length}
           filteredLoopsCount={filteredLoops.length}
+          onOpenMultiAppImport={() => setIsMultiAppImportOpen(true)}
+          onOpenFileStudio={handleOpenFileStudio}
         />
 
         {/* Center: Interactive Intelligent Loop Browser */}
@@ -334,6 +436,11 @@ export default function App() {
           onInspect={(loop) => setInspectedLoop(loop)}
           onAddToProject={handleAddLoopToProject}
           onResetFilters={() => setFilters(INITIAL_FILTERS)}
+          onOpenMultiAppImport={() => setIsMultiAppImportOpen(true)}
+          onOpenFileStudio={handleOpenFileStudio}
+          onRenameLoop={handleRenameLoop}
+          selectedSource={filters.selectedSource}
+          onSelectSource={(src) => setFilters((prev) => ({ ...prev, selectedSource: src }))}
         />
 
         {/* Right: Live Contextual DNA Recommendations */}
@@ -372,6 +479,27 @@ export default function App() {
           onSelectLoop={(l) => setInspectedLoop(l)}
           onAddToProject={handleAddLoopToProject}
           onClose={() => setInspectedLoop(null)}
+          onRename={handleRenameLoop}
+          onUpdateLoop={handleUpdateLoop}
+        />
+      )}
+
+      {/* 🎙️ Central File Studio: Record Mic, Import, Rename, Organize */}
+      {isFileManagerOpen && (
+        <FileManagerModal
+          initialTab={fileManagerInitialTab}
+          loops={loops}
+          project={project}
+          previewLoop={previewLoop}
+          onTogglePreview={handleTogglePreview}
+          onImportLoop={handleImportNewLoop}
+          onImportBatch={handleImportBatchLoops}
+          onRenameLoop={handleRenameLoop}
+          onUpdateLoop={handleUpdateLoop}
+          onDeleteLoop={handleDeleteLoop}
+          onDuplicateLoop={handleDuplicateLoop}
+          onAddToProject={handleAddLoopToProject}
+          onClose={() => setIsFileManagerOpen(false)}
         />
       )}
 
@@ -406,6 +534,14 @@ export default function App() {
         <ImportLoopModal
           onImportLoop={handleImportNewLoop}
           onClose={() => setIsImportOpen(false)}
+        />
+      )}
+
+      {isMultiAppImportOpen && (
+        <AppLibraryImportModal
+          onImportLoop={handleImportNewLoop}
+          onImportBatch={handleImportBatchLoops}
+          onClose={() => setIsMultiAppImportOpen(false)}
         />
       )}
 

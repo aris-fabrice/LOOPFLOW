@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   X, 
   Play, 
@@ -13,9 +13,11 @@ import {
   Compass, 
   Check, 
   AlertTriangle,
-  Plus
+  Plus,
+  Edit3,
+  Download
 } from 'lucide-react';
-import { LoopObject, ProjectContext } from '../types/loop';
+import { LoopObject, ProjectContext, MusicalKey, MusicalScale, LoopRoleType, GenreType } from '../types/loop';
 import { calculateCompatibility } from '../engine/compatibility';
 
 interface LoopInspectorModalProps {
@@ -26,6 +28,8 @@ interface LoopInspectorModalProps {
   onTogglePreview: (loop: LoopObject, solo: boolean) => void;
   onSelectLoop: (loop: LoopObject) => void;
   onAddToProject: (loop: LoopObject) => void;
+  onRenameLoop?: (loopId: string, newName: string) => void;
+  onUpdateLoop?: (updatedLoop: LoopObject) => void;
   onClose: () => void;
 }
 
@@ -37,12 +41,39 @@ export const LoopInspectorModal: React.FC<LoopInspectorModalProps> = ({
   onTogglePreview,
   onSelectLoop,
   onAddToProject,
+  onRenameLoop,
+  onUpdateLoop,
   onClose
 }) => {
   if (!loop) return null;
 
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedName, setEditedName] = useState(loop.name);
+  const [editedBpm, setEditedBpm] = useState(loop.bpm);
+  const [editedKey, setEditedKey] = useState<MusicalKey>(loop.key);
+  const [editedScale, setEditedScale] = useState<MusicalScale>(loop.scale);
+  const [editedRole, setEditedRole] = useState<LoopRoleType>(loop.role);
+  const [editedGenre, setEditedGenre] = useState<GenreType>(loop.genre);
+
   const comp = calculateCompatibility(loop, project);
   const familyLoops = allLoops.filter(l => l.familyId === loop.familyId);
+
+  const handleSaveEdits = () => {
+    if (onUpdateLoop) {
+      onUpdateLoop({
+        ...loop,
+        name: editedName.trim() || loop.name,
+        bpm: editedBpm,
+        key: editedKey,
+        scale: editedScale,
+        role: editedRole,
+        genre: editedGenre
+      });
+    } else if (onRenameLoop && editedName.trim()) {
+      onRenameLoop(loop.id, editedName.trim());
+    }
+    setIsEditing(false);
+  };
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 select-none animate-fadeIn">
@@ -54,15 +85,50 @@ export const LoopInspectorModal: React.FC<LoopInspectorModalProps> = ({
               <Dna className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-tight">
-                  {loop.name}
-                </h3>
-                <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-white/10 text-emerald-400 border border-white/10">
-                  {loop.id}
-                </span>
-              </div>
-              <p className="text-xs text-white/40 font-mono">
+              {isEditing ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={editedName}
+                    onChange={(e) => setEditedName(e.target.value)}
+                    className="bg-[#0E0E0E] border border-sky-400 rounded-lg px-2.5 py-1 text-sm font-bold text-white focus:outline-none"
+                    placeholder="Nom de la loop"
+                  />
+                  <button
+                    onClick={handleSaveEdits}
+                    className="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-black font-mono font-bold text-xs flex items-center gap-1"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Sauvegarder</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditedName(loop.name);
+                      setIsEditing(false);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-white/10 text-white/50 hover:text-white text-xs font-mono"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-white tracking-tight">
+                    {loop.name}
+                  </h3>
+                  <button
+                    onClick={() => setIsEditing(true)}
+                    className="p-1 rounded bg-white/5 hover:bg-white/15 text-white/50 hover:text-sky-400 transition-colors"
+                    title="Renommer cette loop"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-white/10 text-emerald-400 border border-white/10">
+                    {loop.id}
+                  </span>
+                </div>
+              )}
+              <p className="text-xs text-white/40 font-mono mt-0.5">
                 {loop.genre} • {loop.subgenre} • {loop.category} ({loop.role})
               </p>
             </div>
@@ -182,40 +248,40 @@ export const LoopInspectorModal: React.FC<LoopInspectorModalProps> = ({
                 <div>
                   <div className="flex justify-between text-white/50 mb-0.5">
                     <span>Énergie Musicale</span>
-                    <span className="text-emerald-400 font-bold">{loop.dna.energy}/10</span>
+                    <span className="text-emerald-400 font-bold">{loop.dna?.energy ?? 5}/10</span>
                   </div>
                   <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-400" style={{ width: `${loop.dna.energy * 10}%` }} />
+                    <div className="h-full bg-emerald-400" style={{ width: `${(loop.dna?.energy ?? 5) * 10}%` }} />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between text-white/50 mb-0.5">
                     <span>Tension Harmonique</span>
-                    <span className="text-rose-400 font-bold">{loop.dna.tension}/10</span>
+                    <span className="text-rose-400 font-bold">{loop.dna?.tension ?? 5}/10</span>
                   </div>
                   <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-rose-400" style={{ width: `${loop.dna.tension * 10}%` }} />
+                    <div className="h-full bg-rose-400" style={{ width: `${(loop.dna?.tension ?? 5) * 10}%` }} />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between text-white/50 mb-0.5">
                     <span>Densité Sonore</span>
-                    <span className="text-emerald-400 font-bold">{loop.dna.density}/10</span>
+                    <span className="text-emerald-400 font-bold">{loop.dna?.density ?? 5}/10</span>
                   </div>
                   <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-400" style={{ width: `${loop.dna.density * 10}%` }} />
+                    <div className="h-full bg-emerald-400" style={{ width: `${(loop.dna?.density ?? 5) * 10}%` }} />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between text-white/50 mb-0.5">
                     <span>Groove & Swing</span>
-                    <span className="text-emerald-400 font-bold">{loop.dna.groove}/10 ({loop.dna.swing}%)</span>
+                    <span className="text-emerald-400 font-bold">{loop.dna?.groove ?? 7}/10 ({loop.dna?.swing ?? 0}%)</span>
                   </div>
                   <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-400" style={{ width: `${loop.dna.groove * 10}%` }} />
+                    <div className="h-full bg-emerald-400" style={{ width: `${(loop.dna?.groove ?? 7) * 10}%` }} />
                   </div>
                 </div>
               </div>
@@ -223,7 +289,7 @@ export const LoopInspectorModal: React.FC<LoopInspectorModalProps> = ({
               <div className="pt-2 border-t border-white/5">
                 <span className="text-[10px] uppercase font-mono text-white/40 block mb-1">Tags d'émotion :</span>
                 <div className="flex flex-wrap gap-1">
-                  {loop.dna.mood.map((m) => (
+                  {(Array.isArray(loop.dna?.mood) ? loop.dna.mood : []).map((m) => (
                     <span key={m} className="px-2 py-0.5 rounded bg-white/5 text-emerald-400 text-[11px] font-mono border border-white/5">
                       #{m}
                     </span>
@@ -261,12 +327,30 @@ export const LoopInspectorModal: React.FC<LoopInspectorModalProps> = ({
                 </div>
               </div>
 
-              {/* Audio spec table */}
-              <div className="pt-2 border-t border-white/5 grid grid-cols-2 gap-2 text-[11px] font-mono text-white/70">
-                <div>Sample Rate: <span className="text-white font-bold">{loop.audio.sampleRate} Hz</span></div>
-                <div>Résolution: <span className="text-white font-bold">{loop.audio.bitDepth}-bit Float</span></div>
-                <div>Canaux: <span className="text-white font-bold">Stéréo (2ch)</span></div>
-                <div>Durée: <span className="text-white font-bold">{loop.bars} Mesures (4/4)</span></div>
+              {/* Audio spec & Source provenance table */}
+              <div className="pt-2 border-t border-white/5 space-y-1.5 text-[11px] font-mono text-white/70">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>Sample Rate: <span className="text-white font-bold">{loop.audio.sampleRate} Hz</span></div>
+                  <div>Résolution: <span className="text-white font-bold">{loop.audio.bitDepth}-bit Float</span></div>
+                  <div>Canaux: <span className="text-white font-bold">Stéréo (2ch)</span></div>
+                  <div>Durée: <span className="text-white font-bold">{loop.bars} Mesures (4/4)</span></div>
+                </div>
+
+                {loop.source && (
+                  <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
+                    <div className="flex items-center gap-1.5 text-white/50">
+                      <span>Source :</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold">
+                        {loop.source} {loop.sourcePack ? `• ${loop.sourcePack}` : ''}
+                      </span>
+                    </div>
+                    {loop.originalFileName && (
+                      <span className="text-white/40 text-[10px] truncate max-w-[200px]" title={loop.originalFileName}>
+                        {loop.originalFileName}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

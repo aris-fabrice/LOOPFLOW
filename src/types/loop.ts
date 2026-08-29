@@ -141,6 +141,18 @@ export interface LoopAudioFormat {
   notes?: number[]; // MIDI notes for synth playback
 }
 
+export type LoopLibrarySource = 
+  | 'LoopFlow Core'
+  | 'Splice'
+  | 'Loopcloud'
+  | 'Apple Loops'
+  | 'FL Studio'
+  | 'Ableton Live'
+  | 'Arcade (Output)'
+  | 'Native Instruments'
+  | 'Cymatics'
+  | 'Custom Import';
+
 export interface LoopObject {
   id: string; // e.g. "LF-TRP-DARK-140-FSM-MEL-001"
   name: string;
@@ -169,6 +181,13 @@ export interface LoopObject {
   audio: LoopAudioFormat;
   tags: string[];
   isLocked?: boolean;
+
+  // External App Library Provenance & Origin
+  source?: LoopLibrarySource;
+  sourcePack?: string;
+  sourceAppVersion?: string;
+  importedAt?: string;
+  originalFileName?: string;
 }
 
 export type CompatibilityTier = 'PERFECT' | 'STRONG' | 'GOOD' | 'EXPERIMENTAL' | 'INCOMPATIBLE';

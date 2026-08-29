@@ -164,10 +164,11 @@ export function calculateCompatibility(
   // 4. Role & Frequency clash prevention (Max 10)
   let roleScore = 10;
   const activeTracks = project.tracks.filter(t => t.loop !== null);
+  const loopFreq = loop.dna?.frequencyRole || 'MID';
   const hasMatchingRole = activeTracks.some(t => t.role === loop.role);
-  const hasSubBass = activeTracks.some(t => t.loop?.dna.frequencyRole === 'SUB');
+  const hasSubBass = activeTracks.some(t => (t.loop?.dna?.frequencyRole || 'MID') === 'SUB');
   
-  if (loop.dna.frequencyRole === 'SUB' && hasSubBass) {
+  if (loopFreq === 'SUB' && hasSubBass) {
     roleScore = 3;
     notes.push('⚠️ Risque de conflit de fréquences Sub (Basse/808 en double)');
   } else if (hasMatchingRole) {
@@ -180,7 +181,9 @@ export function calculateCompatibility(
 
   // 5. Mood Score (Max 10)
   let moodScore = 5;
-  const moodOverlap = loop.dna.mood.some(m => m.toLowerCase() === project.mood.toLowerCase());
+  const loopMoods = Array.isArray(loop.dna?.mood) ? loop.dna.mood : [];
+  const projectMood = (project.mood || '').toLowerCase();
+  const moodOverlap = loopMoods.some(m => typeof m === 'string' && m.toLowerCase() === projectMood);
   if (moodOverlap) {
     moodScore = 10;
     notes.push(`Mood aligné (${project.mood})`);
@@ -188,8 +191,8 @@ export function calculateCompatibility(
     // Compatible moods
     const darkMoods = ['dark', 'mysterious', 'aggressive', 'tense', 'cold'];
     const chillMoods = ['chill', 'dreamy', 'smooth', 'warm', 'relaxed'];
-    const pDark = darkMoods.includes(project.mood.toLowerCase());
-    const lDark = loop.dna.mood.some(m => darkMoods.includes(m.toLowerCase()));
+    const pDark = darkMoods.includes(projectMood);
+    const lDark = loopMoods.some(m => typeof m === 'string' && darkMoods.includes(m.toLowerCase()));
     
     if (pDark === lDark) {
       moodScore = 8;
@@ -201,7 +204,9 @@ export function calculateCompatibility(
   }
 
   // 6. Energy Score (Max 10)
-  const energyDiff = Math.abs(loop.dna.energy - project.targetEnergy);
+  const loopEnergy = loop.dna?.energy ?? 5;
+  const targetEnergy = project.targetEnergy ?? 5;
+  const energyDiff = Math.abs(loopEnergy - targetEnergy);
   let energyScore = 10;
   if (energyDiff <= 1) {
     energyScore = 10;
@@ -211,15 +216,16 @@ export function calculateCompatibility(
     energyScore = 5;
   } else {
     energyScore = 2;
-    notes.push(`Énergie contrastée (${loop.dna.energy}/10 vs ${project.targetEnergy}/10)`);
+    notes.push(`Énergie contrastée (${loopEnergy}/10 vs ${targetEnergy}/10)`);
   }
 
   // 7. Groove & Swing Score (Max 5)
   let grooveScore = 5;
   const activeGrooveAverage = activeTracks.length > 0
-    ? activeTracks.reduce((acc, t) => acc + (t.loop?.dna.groove ?? 7), 0) / activeTracks.length
+    ? activeTracks.reduce((acc, t) => acc + (t.loop?.dna?.groove ?? 7), 0) / activeTracks.length
     : 7;
-  const grooveDiff = Math.abs(loop.dna.groove - activeGrooveAverage);
+  const loopGroove = loop.dna?.groove ?? 7;
+  const grooveDiff = Math.abs(loopGroove - activeGrooveAverage);
   if (grooveDiff <= 1.5) {
     grooveScore = 5;
   } else if (grooveDiff <= 3) {
@@ -231,8 +237,9 @@ export function calculateCompatibility(
 
   // 8. Density Score (Max 5)
   let densityScore = 5;
-  const currentTotalDensity = activeTracks.reduce((acc, t) => acc + (t.loop?.dna.density ?? 0), 0);
-  if (currentTotalDensity + loop.dna.density > 28) {
+  const loopDensity = loop.dna?.density ?? 5;
+  const currentTotalDensity = activeTracks.reduce((acc, t) => acc + (t.loop?.dna?.density ?? 0), 0);
+  if (currentTotalDensity + loopDensity > 28) {
     densityScore = 2;
     notes.push('⚠️ Arrangement dense : risque de surchage sonore');
   } else {
@@ -241,8 +248,8 @@ export function calculateCompatibility(
 
   // 9. Structure & Section Suitability (Max 5)
   let structureScore = 5;
-  const sectionKey = project.activeSection.toLowerCase().replace('-', '') as keyof typeof loop.sections;
-  if (loop.sections[sectionKey] !== false) {
+  const sectionKey = project.activeSection ? (project.activeSection.toLowerCase().replace('-', '') as keyof typeof loop.sections) : undefined;
+  if (!loop.sections || (sectionKey && loop.sections[sectionKey] !== false)) {
     structureScore = 5;
     notes.push(`Adapté à la section ${project.activeSection}`);
   } else {
@@ -337,7 +344,7 @@ export function calculateProjectFlowScore(project: ProjectContext): FlowScoreMet
   // Frequency Space (no double subs, clear highs and lows)
   const freqCounts: Record<string, number> = {};
   activeTracks.forEach(t => {
-    const f = t.loop!.dna.frequencyRole;
+    const f = t.loop?.dna?.frequencyRole || 'MID';
     freqCounts[f] = (freqCounts[f] || 0) + 1;
   });
   let freqPenalties = 0;
@@ -346,12 +353,12 @@ export function calculateProjectFlowScore(project: ProjectContext): FlowScoreMet
   const frequencyScore = Math.max(40, 100 - freqPenalties);
 
   // Density Balance
-  const totalDensity = activeTracks.reduce((acc, t) => acc + t.loop!.dna.density, 0);
+  const totalDensity = activeTracks.reduce((acc, t) => acc + (t.loop?.dna?.density ?? 5), 0);
   const densityScore = totalDensity > 28 ? Math.max(50, 100 - (totalDensity - 28) * 6) : 95;
 
   // Energy
-  const energyAvg = activeTracks.reduce((acc, t) => acc + t.loop!.dna.energy, 0) / activeTracks.length;
-  const energyScore = Math.max(60, 100 - Math.round(Math.abs(energyAvg - project.targetEnergy) * 6));
+  const energyAvg = activeTracks.reduce((acc, t) => acc + (t.loop?.dna?.energy ?? 5), 0) / activeTracks.length;
+  const energyScore = Math.max(60, 100 - Math.round(Math.abs(energyAvg - (project.targetEnergy ?? 5)) * 6));
 
   // Structure
   const structureScore = 94;

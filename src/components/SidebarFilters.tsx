@@ -9,7 +9,10 @@ import {
   Flame, 
   Sparkles,
   Layers,
-  X
+  X,
+  Mic,
+  Upload,
+  Edit3
 } from 'lucide-react';
 import { 
   GenreType, 
@@ -17,7 +20,8 @@ import {
   LoopRoleType, 
   MusicalKey, 
   MoodType, 
-  CompatibilityTier 
+  CompatibilityTier,
+  LoopLibrarySource
 } from '../types/loop';
 
 export interface FilterState {
@@ -25,6 +29,7 @@ export interface FilterState {
   selectedGenre: GenreType | 'ALL';
   selectedSubgenre: SubgenreType | 'ALL';
   selectedRole: LoopRoleType | 'ALL';
+  selectedSource: LoopLibrarySource | 'ALL';
   minBpm: number;
   maxBpm: number;
   exactBpmOnly: boolean;
@@ -42,7 +47,23 @@ interface SidebarFiltersProps {
   availableFamilies: { id: string; name: string }[];
   totalLoopsCount: number;
   filteredLoopsCount: number;
+  onOpenMultiAppImport?: () => void;
+  onOpenFileStudio?: (tab?: 'record' | 'import' | 'manage') => void;
 }
+
+const SOURCES: { id: LoopLibrarySource | 'ALL'; label: string; icon: string }[] = [
+  { id: 'ALL', label: 'Toutes les sources', icon: '⚡' },
+  { id: 'Splice', label: 'Splice Sounds', icon: '🎵' },
+  { id: 'Apple Loops', label: 'Apple Loops (Logic)', icon: '🍎' },
+  { id: 'FL Studio', label: 'FL Studio', icon: '🍊' },
+  { id: 'Loopcloud', label: 'Loopcloud', icon: '🌀' },
+  { id: 'Ableton Live', label: 'Ableton Live', icon: '🎛️' },
+  { id: 'Arcade (Output)', label: 'Arcade (Output)', icon: '🎹' },
+  { id: 'Native Instruments', label: 'Native Instruments', icon: '📻' },
+  { id: 'Cymatics', label: 'Cymatics', icon: '🐉' },
+  { id: 'Custom Import', label: 'Imports Locaux', icon: '📂' },
+  { id: 'LoopFlow Core', label: 'LoopFlow Studio', icon: '💎' }
+];
 
 const GENRES: (GenreType | 'ALL')[] = ['ALL', 'Hip-Hop', 'Afro', 'R&B', 'Electronic'];
 
@@ -79,7 +100,9 @@ export const SidebarFilters: React.FC<SidebarFiltersProps> = ({
   onResetFilters,
   availableFamilies,
   totalLoopsCount,
-  filteredLoopsCount
+  filteredLoopsCount,
+  onOpenMultiAppImport,
+  onOpenFileStudio
 }) => {
   return (
     <aside className="w-64 bg-[#0A0A0A] border-r border-white/10 flex flex-col h-full overflow-y-auto shrink-0 select-none text-white/80 text-xs">
@@ -98,6 +121,43 @@ export const SidebarFilters: React.FC<SidebarFiltersProps> = ({
         </button>
       </div>
 
+      {/* Quick Studio Actions: Enregistrer, Importer, Renommer */}
+      {onOpenFileStudio && (
+        <div className="p-2.5 border-b border-white/5 bg-[#0E0E0E]">
+          <span className="text-[9px] uppercase font-mono tracking-widest text-white/40 font-bold block mb-1.5 px-1">
+            Studio Fichiers & Prises
+          </span>
+          <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <button
+              onClick={() => onOpenFileStudio('record')}
+              className="px-1.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold flex flex-col items-center justify-center gap-1 transition-colors"
+              title="Enregistrer du son ou la voix au micro"
+            >
+              <Mic className="w-3.5 h-3.5 text-rose-400" />
+              <span>Micro</span>
+            </button>
+
+            <button
+              onClick={() => onOpenFileStudio('import')}
+              className="px-1.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold flex flex-col items-center justify-center gap-1 transition-colors"
+              title="Importer des fichiers audio"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Importer</span>
+            </button>
+
+            <button
+              onClick={() => onOpenFileStudio('manage')}
+              className="px-1.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-bold flex flex-col items-center justify-center gap-1 transition-colors"
+              title="Renommer et organiser les fichiers"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-sky-400" />
+              <span>Renommer</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Search Field */}
       <div className="p-3 border-b border-white/5">
         <div className="relative">
@@ -109,6 +169,47 @@ export const SidebarFilters: React.FC<SidebarFiltersProps> = ({
             placeholder="Rechercher loop, clé, tag..."
             className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-white/40 outline-none focus:border-emerald-500/50 transition-colors"
           />
+        </div>
+      </div>
+
+      {/* Multi-App Library Origin Filter */}
+      <div className="p-3 border-b border-white/5">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[10px] uppercase font-mono text-white/40 font-bold tracking-widest">
+            Bibliothèques d'Apps
+          </span>
+          {onOpenMultiAppImport && (
+            <button
+              onClick={onOpenMultiAppImport}
+              className="text-[10px] text-emerald-400 hover:text-emerald-300 font-mono flex items-center gap-0.5"
+              title="Ouvrir l'importateur multi-applications"
+            >
+              <Sparkles className="w-2.5 h-2.5" />
+              <span>+ Importer</span>
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          {SOURCES.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => onUpdateFilters({ selectedSource: s.id })}
+              className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-mono flex items-center justify-between transition-colors ${
+                filters.selectedSource === s.id
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold'
+                  : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-2 truncate">
+                <span>{s.icon}</span>
+                <span className="truncate">{s.label}</span>
+              </div>
+              {filters.selectedSource === s.id && (
+                <span className="text-[9px] text-emerald-400 font-bold">Actif</span>
+              )}
+            </button>
+          ))}
         </div>
       </div>
 

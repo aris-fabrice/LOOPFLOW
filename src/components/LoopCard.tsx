@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   Play, 
   Pause, 
@@ -9,7 +9,10 @@ import {
   Layers, 
   Activity,
   Flame,
-  Volume2
+  Volume2,
+  Edit3,
+  Check,
+  X
 } from 'lucide-react';
 import { LoopObject, ProjectContext, CompatibilityScoreBreakdown } from '../types/loop';
 import { calculateCompatibility } from '../engine/compatibility';
@@ -21,6 +24,7 @@ interface LoopCardProps {
   onTogglePreview: (loop: LoopObject, solo: boolean) => void;
   onInspect: (loop: LoopObject) => void;
   onAddToProject: (loop: LoopObject) => void;
+  onRename?: (loopId: string, newName: string) => void;
 }
 
 export const LoopCard: React.FC<LoopCardProps> = ({
@@ -29,8 +33,11 @@ export const LoopCard: React.FC<LoopCardProps> = ({
   isPreviewing,
   onTogglePreview,
   onInspect,
-  onAddToProject
+  onAddToProject,
+  onRename
 }) => {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [nameInput, setNameInput] = useState(loop.name);
   const comp: CompatibilityScoreBreakdown = calculateCompatibility(loop, project);
 
   const getTierColor = () => {
@@ -46,6 +53,31 @@ export const LoopCard: React.FC<LoopCardProps> = ({
       case 'INCOMPATIBLE':
       default:
         return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+    }
+  };
+
+  const getSourceBadge = () => {
+    if (!loop.source || loop.source === 'LoopFlow Core') return null;
+    switch (loop.source) {
+      case 'Splice':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#0055FF]/15 text-[#6699FF] border border-[#0055FF]/30">🎵 Splice</span>;
+      case 'Apple Loops':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-white border border-white/20">🍎 Apple Loops</span>;
+      case 'FL Studio':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-500/15 text-orange-400 border border-orange-500/30">🍊 FL Studio</span>;
+      case 'Loopcloud':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">🌀 Loopcloud</span>;
+      case 'Ableton Live':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">🎛️ Ableton</span>;
+      case 'Arcade (Output)':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30">🎹 Arcade</span>;
+      case 'Native Instruments':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">📻 NI Maschine</span>;
+      case 'Cymatics':
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">🐉 Cymatics</span>;
+      case 'Custom Import':
+      default:
+        return <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-white/5 text-white/70 border border-white/10">📂 Import</span>;
     }
   };
 
@@ -69,10 +101,66 @@ export const LoopCard: React.FC<LoopCardProps> = ({
           <div className="text-white/30 group-hover:text-white/60 p-0.5 cursor-grab">
             <GripVertical className="w-4 h-4" />
           </div>
-          <div className="truncate">
-            <h4 className="text-xs font-bold text-white truncate group-hover:text-emerald-400 transition-colors">
-              {loop.name}
-            </h4>
+          <div className="truncate flex-1">
+            {isRenaming ? (
+              <div className="flex items-center gap-1 my-0.5" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && onRename && nameInput.trim()) {
+                      onRename(loop.id, nameInput.trim());
+                      setIsRenaming(false);
+                    } else if (e.key === 'Escape') {
+                      setIsRenaming(false);
+                      setNameInput(loop.name);
+                    }
+                  }}
+                  autoFocus
+                  className="bg-[#0A0A0A] border border-sky-400 rounded px-1.5 py-0.5 text-xs text-white font-bold w-full focus:outline-none"
+                />
+                <button
+                  onClick={() => {
+                    if (onRename && nameInput.trim()) {
+                      onRename(loop.id, nameInput.trim());
+                    }
+                    setIsRenaming(false);
+                  }}
+                  className="p-1 rounded bg-sky-500 text-black hover:bg-sky-400 shrink-0"
+                >
+                  <Check className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  onClick={() => {
+                    setIsRenaming(false);
+                    setNameInput(loop.name);
+                  }}
+                  className="p-1 rounded bg-white/10 text-white/50 hover:text-white shrink-0"
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <h4 className="text-xs font-bold text-white truncate group-hover:text-emerald-400 transition-colors">
+                  {loop.name}
+                </h4>
+                {onRename && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsRenaming(true);
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-white/30 hover:text-sky-400 transition-opacity"
+                    title="Renommer"
+                  >
+                    <Edit3 className="w-2.5 h-2.5" />
+                  </button>
+                )}
+                {getSourceBadge()}
+              </div>
+            )}
             <span className="text-[10px] text-white/40 font-mono truncate block">
               {loop.familyName} • {loop.variation}
             </span>
@@ -149,7 +237,7 @@ export const LoopCard: React.FC<LoopCardProps> = ({
 
         {/* Energy & Frequency Pill */}
         <div className="flex items-center gap-1 text-[10px]">
-          <span className="text-emerald-400 flex items-center">⚡ {loop.dna.energy}/10</span>
+          <span className="text-emerald-400 flex items-center">⚡ {loop.dna?.energy ?? 5}/10</span>
         </div>
       </div>
 

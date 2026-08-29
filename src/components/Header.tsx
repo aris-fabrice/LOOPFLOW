@@ -12,7 +12,10 @@ import {
   Radio, 
   Music2, 
   Activity,
-  ChevronDown
+  ChevronDown,
+  FolderSync,
+  Mic,
+  Edit3
 } from 'lucide-react';
 import { ProjectContext, MusicalKey, MusicalScale, DAWTarget, FlowScoreMetrics } from '../types/loop';
 import { audioEngine } from '../engine/audioEngine';
@@ -29,6 +32,8 @@ interface HeaderProps {
   onOpenBuildBeat: () => void;
   onOpenBuildSong: () => void;
   onOpenImport: () => void;
+  onOpenMultiAppImport: () => void;
+  onOpenFileStudio: (tab?: 'record' | 'import' | 'manage') => void;
   onOpenDAWBridge: () => void;
   onOpenFlowScore: () => void;
 }
@@ -56,6 +61,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenBuildBeat,
   onOpenBuildSong,
   onOpenImport,
+  onOpenMultiAppImport,
+  onOpenFileStudio,
   onOpenDAWBridge,
   onOpenFlowScore
 }) => {
@@ -231,12 +238,34 @@ export const Header: React.FC<HeaderProps> = ({
           <span>Arrangement</span>
         </button>
 
+        {/* 🎙️ Enregistrer Audio (Micro) & Gestionnaire Fichiers */}
+        <button
+          id="btn-open-file-studio"
+          onClick={() => onOpenFileStudio('record')}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-400 hover:bg-rose-500 hover:text-white text-xs font-mono font-bold transition-all shadow-sm"
+          title="Enregistrer vos voix/instruments au micro, importer des fichiers audio et renommer vos loops"
+        >
+          <Mic className="w-3.5 h-3.5" />
+          <span>Enregistrer / Fichiers</span>
+        </button>
+
+        {/* 📦 Multi-App Loops Library Hub */}
+        <button
+          id="btn-multi-app-import"
+          onClick={onOpenMultiAppImport}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-emerald-500/50 text-white hover:text-emerald-400 text-xs font-mono font-semibold transition-colors"
+          title="Importateur de banques de loops multi-applications (Splice, Apple Loops, FL Studio, Ableton, Arcade, NI...)"
+        >
+          <FolderSync className="w-3.5 h-3.5 text-emerald-400" />
+          <span className="hidden sm:inline">Banques Multi-Apps</span>
+        </button>
+
         {/* Import Audio */}
         <button
           id="btn-import-loop"
           onClick={onOpenImport}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white border border-white/10 transition-colors"
-          title="Importer un fichier audio (WAV, MP3, AIFF)"
+          title="Analyser & Importer un fichier audio unique (WAV, MP3, AIFF)"
         >
           <Upload className="w-3.5 h-3.5" />
         </button>

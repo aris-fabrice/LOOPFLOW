@@ -85,8 +85,8 @@ export function getMutations(
     l => l.id !== currentLoop.id &&
          l.role === currentLoop.role &&
          l.genre === currentLoop.genre &&
-         Math.abs(l.dna.energy - currentLoop.dna.energy) <= 2 &&
-         Math.abs(l.dna.groove - currentLoop.dna.groove) <= 2
+         Math.abs((l.dna?.energy ?? 5) - (currentLoop.dna?.energy ?? 5)) <= 2 &&
+         Math.abs((l.dna?.groove ?? 7) - (currentLoop.dna?.groove ?? 7)) <= 2
   );
 }
 
